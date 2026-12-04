@@ -10,7 +10,6 @@ import javax.swing.table.*;
 
 public class LexicalUI extends JFrame {
     private final JTextArea inputArea;
-    private final JTable symbolJTable;
     private final DefaultTableModel tableModel;
     private final SymbolTable symbolTable;
 
@@ -20,6 +19,7 @@ public class LexicalUI extends JFrame {
     private static final Color COLOR_CLEAR_RED = new Color(0xFF, 0x9B, 0x94);
     private static final Color COLOR_TEXT_DARK = new Color(60, 60, 60);
     private static final Color COLOR_PLACEHOLDER = new Color(130, 130, 130);
+    private static final Color COLOR_TABLE_BG = new Color(245, 245, 245);
     private static final String FONT_FAMILY = "SansSerif";
 
     private static final String PLACEHOLDER_TEXT = "Type a TENOR block of code here or load a .tnr file.";
@@ -113,12 +113,12 @@ public class LexicalUI extends JFrame {
             }
         };
 
-        symbolJTable = new JTable(tableModel);
+        JTable symbolJTable = new JTable(tableModel);
         symbolJTable.setFont(new Font("Monospaced", Font.PLAIN, 13));
         symbolJTable.setRowHeight(26);
         symbolJTable.setShowGrid(true);
         symbolJTable.setGridColor(new Color(230, 235, 230));
-        symbolJTable.setBackground(new Color(245, 245, 245));
+        symbolJTable.setBackground(COLOR_TABLE_BG);
 
         DefaultTableCellRenderer centerRenderer = new DefaultTableCellRenderer();
         centerRenderer.setHorizontalAlignment(JLabel.CENTER);
@@ -152,7 +152,7 @@ public class LexicalUI extends JFrame {
 
         JScrollPane tableScroll = new JScrollPane(symbolJTable);
         tableScroll.setBorder(BorderFactory.createEmptyBorder());
-        tableScroll.getViewport().setBackground(new Color(245, 245, 245));
+        tableScroll.getViewport().setBackground(COLOR_TABLE_BG);
 
         JPanel tableWrapper = createSectionPanel("SYMBOL TABLE", tableScroll);
 

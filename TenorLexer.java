@@ -27,7 +27,7 @@ public class TenorLexer {
         FINALLY_RW, RAISE_RW, BREAK_RW, CONTINUE_RW, PASS_RW, WITH_RW, YIELD_RW, LAMBDA_RW, IMPORT_RW, AS_RW, DEL_RW, ASSERT_RW, GLOBAL_RW, NONLOCAL_RW, VALIDATE_RW,
         OUTGOING_LINKS_RW, INCOMING_LINKS_RW, PRINT_RW, INPUT_RW,
         // Delimiters
-        LPARENTHESIS_DLM, RPARENTHESIS_DLM, LBRACKET_DLM, RBRACKET_DLM, LBRACE_DLM, RBRACE_DLM, COMMA_DLM, COLON_DLM, SEMICOLON_DLM, DOT_DLM, QUOTE_DLM,
+        LPARENTHESIS_DLM, RPARENTHESIS_DLM, LBRACKET_DLM, RBRACKET_DLM, LBRACE_DLM, RBRACE_DLM, COMMA_DLM, COLON_DLM, SEMICOLON_DLM, DOT_DLM, QUOTATION_DLM,
         // Literals and Identifiers
         IDENTIFIER, INT_LITERAL, FLOAT_LITERAL, BOOL_LITERAL, STRING_LITERAL,
         // Special Tokens
@@ -190,7 +190,7 @@ public class TenorLexer {
             case "FSTRING_PREFIX":
                 return TokenType.F_KW;
             case "DLM":
-                return TokenType.QUOTE_DLM;
+                return TokenType.QUOTATION_DLM;
             case "WORD":
                 return TOKEN_MAP.getOrDefault(lexeme.text, TokenType.IDENTIFIER);
             case "OPERATOR":
