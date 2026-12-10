@@ -13,8 +13,6 @@ public class TenorLexer {
         PLUS_OP, MINUS_OP, MULTIPLY_OP, DIVIDE_OP, FLRDIV_OP, MODULO_OP, POWER_OP, BPS_OP, STEPUP_OP, STEPDOWN_OP,
         // Temporal Operators
         DSHIFTLEFT_OP, DSHIFTRIGHT_OP,
-        // Unary Operators
-        INCREMENT_OP, DECREMENT_OP,
         // Logical Operators
         AND_OP, OR_OP, NOT_OP,
         // Relational Operators
@@ -122,9 +120,6 @@ public class TenorLexer {
         TOKEN_MAP.put("&", TokenType.BPS_OP); 
         TOKEN_MAP.put("^", TokenType.STEPUP_OP); 
         TOKEN_MAP.put("~", TokenType.STEPDOWN_OP);
-        // Unary Operators 
-        TOKEN_MAP.put("++", TokenType.INCREMENT_OP); 
-        TOKEN_MAP.put("--", TokenType.DECREMENT_OP);
         // Temporal Operators
         TOKEN_MAP.put("<<", TokenType.DSHIFTLEFT_OP);
         TOKEN_MAP.put(">>", TokenType.DSHIFTRIGHT_OP);
@@ -190,8 +185,6 @@ public static TokenType getTokenType(Lexeme lexeme) {
                 return TOKEN_MAP.getOrDefault(lexeme.text, TokenType.QUOTATION_DLM);
             case "WORD":
                 return TOKEN_MAP.getOrDefault(lexeme.text, TokenType.IDENTIFIER);
-            case "OPERATOR":
-                return TOKEN_MAP.getOrDefault(lexeme.text, TokenType.INVALID_TOKEN);
             default:
                 return TOKEN_MAP.getOrDefault(lexeme.text, TokenType.INVALID_TOKEN);
         }
