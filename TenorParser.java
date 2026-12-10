@@ -710,7 +710,7 @@ public class TenorParser {
     }
 
     private SyntaxException error(Token token, String message) {
-        return new SyntaxException("Syntax Error at Line " + token.line + ", Col " + token.column + "(at '" + token.text + "'):" + message);
+        return new SyntaxException("Syntax Error at Line " + token.line + ", Col " + token.column + "(at '" + token.text +"'):\t" + message);
     }
 
     private void synchronize() {
