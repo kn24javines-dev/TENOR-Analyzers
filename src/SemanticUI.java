@@ -280,11 +280,11 @@ public class SemanticUI extends JFrame {
             return;
         }
 
-        TenorPipeline.PipelineResult result = TenorPipeline.run(rawText);
+        SemanticAnalyzer.Result result = SemanticAnalyzer.run(rawText);
         tableModel.setRowCount(0);
 
         // [Stage 1/Lexical]: Stop on lexical errors and show messages
-        if (result.failedStage == TenorPipeline.Stage.LEXICAL) {
+        if ("LEXICAL".equals(result.failedStage)) {
             statusLabel.setText("Status: LEXICAL ERROR (" + result.lexicalErrors.size() + " error(s))");
             statusLabel.setForeground(COLOR_ERROR_RED);
             semanticOutputArea.setForeground(COLOR_ERROR_RED);
@@ -301,7 +301,7 @@ public class SemanticUI extends JFrame {
         }
 
         // [Stage 2/Syntax]: Stop on syntax errors and skip semantic checks
-        if (result.failedStage == TenorPipeline.Stage.SYNTAX) {
+        if ("SYNTAX".equals(result.failedStage)) {
             statusLabel.setText("Status: SYNTAX ERROR (" + result.syntaxErrors.size() + " error(s))");
             statusLabel.setForeground(COLOR_ERROR_RED);
             semanticOutputArea.setForeground(COLOR_ERROR_RED);
@@ -318,70 +318,69 @@ public class SemanticUI extends JFrame {
         }
 
         // [Stage 3/Semantic]: Fill symbol table rows from semantic results
-        TenorSemanticAnalyzer.AnalysisResult sem = result.semanticResult;
-        for (TenorSemanticAnalyzer.SymbolEntry sym : sem.symbols) {
-            String notes = (sym.notes == null || sym.notes.isEmpty()) ? "-" : sym.notes;
+        for (SemanticAnalyzer.Symbol sym : result.symbols) {
+            String details = (sym.details == null || sym.details.isEmpty()) ? "-" : sym.details;
             tableModel.addRow(new Object[]{
                 sym.line + ":" + sym.column,
                 sym.name,
                 sym.kind,
-                sym.type.toString(),
+                sym.type,
                 sym.scope,
-                notes
+                details
             });
         }
 
         // [Stage 3/Semantic]: Show overall status, summary counts, and any errors/warnings
         StringBuilder sb = new StringBuilder();
         sb.append("[1/3] Lexical Analysis:  PASSED (").append(result.tokens.size()).append(" tokens)\n");
-        sb.append("[2/3] Syntax Analysis:   PASSED (").append(result.ast.statements.size()).append(" top-level statements)\n");
+        sb.append("[2/3] Syntax Analysis:   PASSED\n");
 
-        if (sem.passed()) {
-            if (sem.warnings.isEmpty()) {
+        if (result.passed()) {
+            if (result.warnings.isEmpty()) {
                 statusLabel.setText("Status: PASSED (0 errors, 0 warnings)");
                 statusLabel.setForeground(COLOR_PASS_DARK);
                 semanticOutputArea.setForeground(COLOR_PASS_DARK);
                 sb.append("[3/3] Semantic Analysis: PASSED\n\n");
             } else {
-                statusLabel.setText("Status: PASSED WITH WARNINGS (" + sem.warnings.size() + " warning(s))");
+                statusLabel.setText("Status: PASSED WITH WARNINGS (" + result.warnings.size() + " warning(s))");
                 statusLabel.setForeground(COLOR_WARN_ORANGE);
                 semanticOutputArea.setForeground(COLOR_TEXT_DARK);
-                sb.append("[3/3] Semantic Analysis: PASSED WITH ").append(sem.warnings.size()).append(" WARNING(S)\n\n");
+                sb.append("[3/3] Semantic Analysis: PASSED WITH ").append(result.warnings.size()).append(" WARNING(S)\n\n");
             }
 
             sb.append("Summary:\n");
-            sb.append("  • Symbols resolved:  ").append(sem.symbols.size()).append("\n");
-            sb.append("  • Entities defined:  ").append(sem.entities.size()).append("\n");
-            sb.append("  • Links defined:     ").append(sem.links.size()).append("\n");
-            sb.append("  • Graph edges:       ").append(sem.linkConnections.size()).append("\n");
-            sb.append("  • @policy directives: ").append(sem.policies.size()).append("\n");
-            sb.append("  • @source bindings:  ").append(sem.sourceBindings.size()).append("\n");
+            sb.append("  • Symbols resolved:  ").append(result.symbols.size()).append("\n");
+            sb.append("  • Entities defined:  ").append(result.entityCount).append("\n");
+            sb.append("  • Links defined:     ").append(result.linkCount).append("\n");
+            sb.append("  • Graph edges:       ").append(result.graphLinks.size()).append("\n");
+            sb.append("  • @policy directives: ").append(result.policies.size()).append("\n");
+            sb.append("  • @source bindings:  ").append(result.sources.size()).append("\n");
 
-            if (!sem.linkConnections.isEmpty()) {
+            if (!result.graphLinks.isEmpty()) {
                 sb.append("\nDirected Financial Graph:\n");
-                for (TenorSemanticAnalyzer.LinkConnection edge : sem.linkConnections) {
+                for (String edge : result.graphLinks) {
                     sb.append("  • ").append(edge).append("\n");
                 }
             }
 
-            if (!sem.warnings.isEmpty()) {
+            if (!result.warnings.isEmpty()) {
                 sb.append("\nWarnings:\n");
-                for (TenorSemanticAnalyzer.SemanticIssue warn : sem.warnings) {
+                for (String warn : result.warnings) {
                     sb.append("  • ").append(warn).append("\n");
                 }
             }
         } else {
-            statusLabel.setText("Status: SEMANTIC ERROR (" + sem.errors.size() + " error(s))");
+            statusLabel.setText("Status: SEMANTIC ERROR (" + result.semanticErrors.size() + " error(s))");
             statusLabel.setForeground(COLOR_ERROR_RED);
             semanticOutputArea.setForeground(COLOR_ERROR_RED);
-            sb.append("[3/3] Semantic Analysis: FAILED (").append(sem.errors.size()).append(" error(s))\n\n");
+            sb.append("[3/3] Semantic Analysis: FAILED (").append(result.semanticErrors.size()).append(" error(s))\n\n");
 
-            for (TenorSemanticAnalyzer.SemanticIssue err : sem.errors) {
+            for (String err : result.semanticErrors) {
                 sb.append("• ").append(err).append("\n");
             }
-            if (!sem.warnings.isEmpty()) {
+            if (!result.warnings.isEmpty()) {
                 sb.append("\nWarnings:\n");
-                for (TenorSemanticAnalyzer.SemanticIssue warn : sem.warnings) {
+                for (String warn : result.warnings) {
                     sb.append("• ").append(warn).append("\n");
                 }
             }
