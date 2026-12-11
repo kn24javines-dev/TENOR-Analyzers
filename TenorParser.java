@@ -2,6 +2,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class TenorParser {
+    private static final int MAX_DEPTH = 256;
+    private int depth = 0;
     private final List<Token> tokens;
     private final List<String> errors = new ArrayList<>();
     private int current = 0;
@@ -22,7 +24,7 @@ public class TenorParser {
             if (type == TenorLexer.TokenType.COMMENT) {
                 continue;
             }
-            if (type == TenorLexer.TokenType.INVALID_TOKEN) {
+            if (type == TenorLexer.TokenType.INVALID_TOKEN || type == TenorLexer.TokenType.WILDCARD) {
                 throw new RuntimeException(
                     "Lexical Error at Line " + lex.line + ", Col " + lex.column + ": Invalid token '" + lex.text + "'"
                 );
@@ -40,6 +42,7 @@ public class TenorParser {
             try {
                 parseStatement();
             } catch (SyntaxException e) {
+                depth = 0;
                 errors.add(e.getMessage());
                 synchronize();
             }
@@ -103,6 +106,15 @@ public class TenorParser {
                 break;
             case BIND_OP:
                 parsePolicyDirective();
+                break;
+            case TRACE_RW:
+                advance();
+                consume(TenorLexer.TokenType.LPARENTHESIS_DLM, "Expected '(' after 'trace'.");
+                parseExpression();
+                consume(TenorLexer.TokenType.RPARENTHESIS_DLM, "Expected ')' after trace argument.");
+                break;
+            case MANIFEST_RW:
+                advance();
                 break;
             case IDENTIFIER:
                 if (isAssignmentOperator(peekNext().type)) {
@@ -380,23 +392,11 @@ public class TenorParser {
             } else if (check(TenorLexer.TokenType.IDENTIFIER)) {
                 advance();
 
-                if (check(TenorLexer.TokenType.LINK_RW) || peek().text.equalsIgnoreCase("link")) {
+                if (check(TenorLexer.TokenType.LINK_RW)) {
                     advance();
-                    
-                    if (check(TenorLexer.TokenType.FROM_KW) || peek().text.equalsIgnoreCase("from")) {
-                        advance();
-                    } else {
-                        throw error(peek(), "Expected 'from' in link instantiation.");
-                    }
-                    
+                    consume(TenorLexer.TokenType.FROM_KW, "Expected 'from' in link instantiation.");
                     consume(TenorLexer.TokenType.IDENTIFIER, "Expected source entity identifier after 'from'.");
-                    
-                    if (peek().text.equalsIgnoreCase("to")) {
-                        advance();
-                    } else {
-                        throw error(peek(), "Expected 'to' in link instantiation.");
-                    }
-                    
+                    consume(TenorLexer.TokenType.TO_KW, "Expected 'to' in link instantiation.");
                     consume(TenorLexer.TokenType.IDENTIFIER, "Expected target entity identifier after 'to'.");
                 }
             } else {
@@ -440,7 +440,7 @@ public class TenorParser {
     private void parseSourceBinding() {
         if (check(TenorLexer.TokenType.BIND_OP)) {
             Token next = peekNext();
-            if (next.text.equalsIgnoreCase("source")) {
+            if (next.type == TenorLexer.TokenType.SOURCE_RW) {
                 advance();
                 advance();
                 consume(TenorLexer.TokenType.LPARENTHESIS_DLM, "Expected '(' after '@source'.");
@@ -454,13 +454,21 @@ public class TenorParser {
     // BLOCKS (Column-based Indentation Tracking)
     // =========================================================================
     private void parseBlock(int parentCol, int headerLine) {
-        if (isAtEnd() || peek().line <= headerLine || peek().column <= parentCol) {
-            throw error(peek(), "Expected an indented block on the next line.");
+        if (++depth > MAX_DEPTH) {
+            depth--;
+            throw error(peek(), "Maximum nesting depth (" + MAX_DEPTH + ") exceeded.");
         }
+        try {
+            if (isAtEnd() || peek().line <= headerLine || peek().column <= parentCol) {
+                throw error(peek(), "Expected an indented block on the next line.");
+            }
 
-        int blockCol = peek().column;
-        while (!isAtEnd() && peek().column >= blockCol) {
-            parseStatement();
+            int blockCol = peek().column;
+            while (!isAtEnd() && peek().column >= blockCol) {
+                parseStatement();
+            }
+        } finally {
+            depth--;
         }
     }
 
@@ -468,7 +476,15 @@ public class TenorParser {
     // EXPRESSIONS (Operator Precedence Climbing)
     // =========================================================================
     private void parseExpression() {
-        parseLogicalOr();
+        if (++depth > MAX_DEPTH) {
+            depth--;
+            throw error(peek(), "Maximum expression nesting depth (" + MAX_DEPTH + ") exceeded.");
+        }
+        try {
+            parseLogicalOr();
+        } finally {
+            depth--;
+        }
     }
 
     private void parseLogicalOr() {
@@ -546,10 +562,7 @@ public class TenorParser {
     }
 
     private void parseUnary() {
-        if (match(
-            TenorLexer.TokenType.PLUS_OP, TenorLexer.TokenType.MINUS_OP,
-            TenorLexer.TokenType.INCREMENT_OP, TenorLexer.TokenType.DECREMENT_OP
-        )) {
+        if (match(TenorLexer.TokenType.PLUS_OP, TenorLexer.TokenType.MINUS_OP)) {
             parseUnary();
             return;
         }
@@ -561,14 +574,15 @@ public class TenorParser {
         if (match(TenorLexer.TokenType.INT_LITERAL, TenorLexer.TokenType.FLOAT_LITERAL, TenorLexer.TokenType.DURATION_LITERAL, TenorLexer.TokenType.DATE_LITERAL)) {
             Token num = tokens.get(current - 1);
             if (!isAtEnd() && peek().line == num.line) {
-                if (check(TenorLexer.TokenType.CURRENCY_LITERAL) || check(TenorLexer.TokenType.IDENTIFIER)) {
+                if (check(TenorLexer.TokenType.CURRENCY_LITERAL)
+                    || (check(TenorLexer.TokenType.IDENTIFIER) && peek().column == num.column + num.text.length())) {
                     advance();
                 }
             }
             return;
         }
 
-        if (match(TenorLexer.TokenType.BOOL_LITERAL)) {
+        if (match(TenorLexer.TokenType.BOOL_LITERAL, TenorLexer.TokenType.NONE_KW, TenorLexer.TokenType.CURRENCY_LITERAL)) {
             return;
         }
 
@@ -594,6 +608,9 @@ public class TenorParser {
                         }
                     }
                     consume(TenorLexer.TokenType.RPARENTHESIS_DLM, "Expected ')' after arguments.");
+                } else if (match(TenorLexer.TokenType.LBRACKET_DLM)) {
+                    parseExpression();
+                    consume(TenorLexer.TokenType.RBRACKET_DLM, "Expected ']' after index expression.");
                 } else {
                     break;
                 }
@@ -617,6 +634,23 @@ public class TenorParser {
                 }
             }
             consume(TenorLexer.TokenType.RBRACKET_DLM, "Expected ']' after list literal.");
+            return;
+        }
+
+        // Dict literal: { key: value, ... }
+        if (match(TenorLexer.TokenType.LBRACE_DLM)) {
+            if (!check(TenorLexer.TokenType.RBRACE_DLM)) {
+                parseExpression();
+                consume(TenorLexer.TokenType.COLON_DLM, "Expected ':' in dict literal.");
+                parseExpression();
+                while (match(TenorLexer.TokenType.COMMA_DLM)) {
+                    if (check(TenorLexer.TokenType.RBRACE_DLM)) break;
+                    parseExpression();
+                    consume(TenorLexer.TokenType.COLON_DLM, "Expected ':' in dict literal.");
+                    parseExpression();
+                }
+            }
+            consume(TenorLexer.TokenType.RBRACE_DLM, "Expected '}' after dict literal.");
             return;
         }
 
@@ -710,7 +744,7 @@ public class TenorParser {
     }
 
     private SyntaxException error(Token token, String message) {
-        return new SyntaxException("Syntax Error at Line " + token.line + ", Col " + token.column + "(at '" + token.text +"'):\t" + message);
+        return new SyntaxException("Syntax Error at Line " + token.line + ", Col " + token.column + "(at '" + token.text + "'):" + message);
     }
 
     private void synchronize() {
